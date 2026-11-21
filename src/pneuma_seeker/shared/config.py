@@ -72,17 +72,12 @@ class Config:
             getenv("JOIN_PATH_EXTRACTION_NAME_SIMILARITY_WEIGHT", "0.6")
         )
         self.JOIN_PATH_EXTRACTION_TOP_K = int(getenv("JOIN_PATH_EXTRACTION_TOP_K", "5"))
-        # Also compare values after normalizing them (case and whitespace,
-        # trailing digits of prefixed ids, numbers), and check each suggested
-        # join's coverage and cardinality on the tables' rows.
         self.JOIN_PATH_EXTRACTION_NORMALIZE = (
             getenv("JOIN_PATH_EXTRACTION_NORMALIZE", "true").lower() == "true"
         )
         self.JOIN_PATH_EXTRACTION_VERIFY = (
             getenv("JOIN_PATH_EXTRACTION_VERIFY", "true").lower() == "true"
         )
-        # Score join paths between source tables from their datasets' join profiles,
-        # built offline (see ir_system.join_profiles), instead of the few retrieved rows.
         self.JOIN_PATH_EXTRACTION_PROFILES = (
             getenv("JOIN_PATH_EXTRACTION_PROFILES", "true").lower() == "true"
         )
@@ -131,19 +126,15 @@ class Config:
             getenv("MAX_CONTEXT_EXTRACTION_LOOP_STEPS", "3")
         )
         self.MAX_RESULT_PREVIEW_ROWS = int(getenv("MAX_RESULT_PREVIEW_ROWS", "100"))
-        # Context extraction reuses an earlier answer in the same chat when one
-        # resolves a new question: each question is shown its top-k earlier
-        # answers on overlapping tables (BM25), and one call decides for all
-        # questions. 0 turns reuse off.
+        # 0 turns off reusing earlier answers
         self.CONTEXT_EXTRACTION_REUSE_TOP_K = int(
             getenv("CONTEXT_EXTRACTION_REUSE_TOP_K", "3")
         )
         self.CONTEXT_EXTRACTION_REUSE_EFFORT = (
             getenv("CONTEXT_EXTRACTION_REUSE_EFFORT", "low") or None
         )
-        # Reasoning effort of the calls that write each check's code (none, low,
-        # medium, ...); unset uses LLM_REASONING_EFFORT, like every other call.
-        self.CONTEXT_EXTRACTION_EFFORT = getenv("CONTEXT_EXTRACTION_EFFORT") or None
+        # Empty uses LLM_REASONING_EFFORT
+        self.CONTEXT_EXTRACTION_EFFORT = getenv("CONTEXT_EXTRACTION_EFFORT", "low") or None
         # Max rows of model decisions (e.g., semantic join matches) embedded in
         # the end-to-end script per step; above it, the script loads the step's
         # result from a CSV snapshot instead.
