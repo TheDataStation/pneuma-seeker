@@ -327,7 +327,9 @@ class ContextExtraction(Action, Applicable):
         last_code = ""
         for attempt in range(self.config.MAX_CONTEXT_EXTRACTION_LOOP_STEPS):
             raw_response = "".join(
-                self.language_model_api.chat(messages, LLMOption(stream=False))
+                self.language_model_api.chat(
+                    messages, LLMOption(stream=False, reasoning_effort=self.config.CONTEXT_EXTRACTION_EFFORT)
+                )
             )
             code = parse_code(raw_response.strip())
             last_code = code

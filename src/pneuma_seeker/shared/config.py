@@ -73,8 +73,8 @@ class Config:
         )
         self.JOIN_PATH_EXTRACTION_TOP_K = int(getenv("JOIN_PATH_EXTRACTION_TOP_K", "5"))
         # Also compare values after normalizing them (case and whitespace,
-        # trailing digits such as purchaseid_7 ~ bookid_7, numbers), and check
-        # each suggested join's coverage and cardinality on the tables' rows.
+        # trailing digits of prefixed ids, numbers), and check each suggested
+        # join's coverage and cardinality on the tables' rows.
         self.JOIN_PATH_EXTRACTION_NORMALIZE = (
             getenv("JOIN_PATH_EXTRACTION_NORMALIZE", "true").lower() == "true"
         )
@@ -141,6 +141,9 @@ class Config:
         self.CONTEXT_EXTRACTION_REUSE_EFFORT = (
             getenv("CONTEXT_EXTRACTION_REUSE_EFFORT", "low") or None
         )
+        # Reasoning effort of the calls that write each check's code (none, low,
+        # medium, ...); unset uses LLM_REASONING_EFFORT, like every other call.
+        self.CONTEXT_EXTRACTION_EFFORT = getenv("CONTEXT_EXTRACTION_EFFORT") or None
         # Max rows of model decisions (e.g., semantic join matches) embedded in
         # the end-to-end script per step; above it, the script loads the step's
         # result from a CSV snapshot instead.

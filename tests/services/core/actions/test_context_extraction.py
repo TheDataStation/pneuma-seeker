@@ -19,6 +19,7 @@ from pneuma_seeker.provenance.graph import ProvenanceGraph
 from pneuma_seeker.services.core.action_set.main import ActionSet
 from pneuma_seeker.services.core.api.db import DBAPI
 from pneuma_seeker.shared.config import Config
+from pneuma_seeker.shared.schemas.core.action import ActionNames
 from pneuma_seeker.shared.schemas.core.ir_system import RetrieverType, Table
 
 LLM_LATENCY_S = 0.5
@@ -253,6 +254,22 @@ class ContextExtractionReuseTests(unittest.TestCase):
         built.last_node_id = "n2"
         self.assertNotIn("below 6", self.action_set.established_facts("conductor", [self.numbers, built]))
         self.assertEqual(self.action_set.established_facts("conductor", []), "")
+
+    def test_probe_code_is_written_at_the_configured_effort(self):
+        efforts = []
+        original = self._fake_chat
+        def recording(messages, option=None):
+            if not messages[0]["content"].startswith("You decide"):
+                efforts.append(option.reasoning_effort if option else None)
+            yield from original(messages, option)
+        self.action_set.registry.get(ActionNames.CONTEXT_EXTRACTION).language_model_api.chat.side_effect = recording
+
+        self.config.CONTEXT_EXTRACTION_EFFORT = None
+        self.ask("How many numbers are below 3?")
+        self.config.CONTEXT_EXTRACTION_EFFORT = "low"
+        self.ask("How many numbers are below 4?")
+
+        self.assertEqual(efforts, [None, "low"])  # None: the global LLM_REASONING_EFFORT
 
     def test_reuse_is_off_with_top_k_zero(self):
         self.config.CONTEXT_EXTRACTION_REUSE_TOP_K = 0

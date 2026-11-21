@@ -11,7 +11,7 @@ from pneuma_seeker.shared.schemas.core.action import ActionNames
 from pneuma_seeker.shared.schemas.core.agent import AgentType
 
 
-# Ids made of a word prefix and a number, such as purchaseid_186, ID-7 or user 12 (not dates).
+# Ids made of a word prefix and a number (not dates).
 _PREFIXED = re.compile(r"^[A-Za-z][A-Za-z_\-:#/ ]*\d+$")
 _MOSTLY = 0.8  # share of a column's values that must fit a normalization
 _SUBSTANTIAL = 0.3  # overlap (one way) that makes a join path with a unique side likely
@@ -38,7 +38,7 @@ def _normalize(values: pd.Series, how: str | None) -> pd.Series:
     if how == "number":
         numbers = pd.to_numeric(values, errors="coerce").dropna()
         return numbers.map(lambda x: str(int(x)) if float(x).is_integer() else repr(float(x)))
-    # Trailing digits of prefixed ids (purchaseid_007 -> 7); plain numbers (7, 7.0) as integers.
+    # Trailing digits of prefixed ids; plain numbers, also when stored as decimals, as integers.
     numbers = pd.to_numeric(values, errors="coerce")
     whole = numbers.dropna().map(lambda x: str(int(x)) if float(x).is_integer() else None).dropna()
     digits = values[numbers.isna()].str.extract(r"(\d+)$", expand=False).dropna()
@@ -147,8 +147,8 @@ class JoinPathExtraction(Action):
         digits are compared only between columns of one kind (prefixed ids with prefixed
         ids, integers with integers), since small numbers occur in any range of ids.
 
-        Tables with the same columns (partitions of one table, e.g. one file per period)
-        are compared once, through the first of them, since they are unioned, not joined.
+        Tables with the same columns (partitions of one table) are compared once,
+        through the first of them, since they are unioned, not joined.
         """
         families: dict[tuple, list[str]] = {}
         for t in sorted(stored):
@@ -301,8 +301,8 @@ class JoinPathExtraction(Action):
             pairs["case"] = (col_a["case"], col_b["case"])
         if col_a["numeric_share"] >= _MOSTLY and col_b["numeric_share"] >= _MOSTLY:
             pairs["number"] = (col_a["number"], col_b["number"])
-        # Prefixed ids (purchaseid_7) match prefixed ids (bookid_7), or plain integer ids
-        # when those are (nearly) unique, as ids are.
+        # Prefixed ids match prefixed ids, or plain integer ids when those are
+        # (nearly) unique, as ids are.
         a_prefixed, b_prefixed = col_a["prefixed_share"] >= _MOSTLY, col_b["prefixed_share"] >= _MOSTLY
         a_id, b_id = col_a["integer_id"], col_b["integer_id"]
         if (a_prefixed and (b_prefixed or b_id)) or (b_prefixed and a_id):
