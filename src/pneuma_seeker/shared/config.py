@@ -20,6 +20,8 @@ class Config:
 
         # Language Model Settings
         self.LLM_PATH = getenv("LLM_PATH", "o3-2025-04-16")
+        # An OpenAI-compatible server for the chat model only (embeddings keep their own client); empty: OpenAI
+        self.LLM_BASE_URL = getenv("LLM_BASE_URL", "") or None
         self.LLM_MAX_TOKENS = int(getenv("LLM_MAX_TOKENS", "200000"))
         # Unset: no temperature is sent and the model uses its default.
         temperature = getenv("LLM_TEMPERATURE")

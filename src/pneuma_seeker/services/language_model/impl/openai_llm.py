@@ -23,7 +23,7 @@ class OpenAILLM(AbstractModel):
     ):
         self.config = config
         self.logger = logger
-        self.client = OpenAI(api_key=config.OPENAI_API_KEY)
+        self.client = OpenAI(api_key=config.OPENAI_API_KEY, base_url=config.LLM_BASE_URL)
 
         self.total_llm_time = 0.0
         self.total_input_tokens = 0
