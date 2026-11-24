@@ -1201,11 +1201,11 @@ class ConductorTests(unittest.TestCase):
         self.assertIn("You have **not** seen the data", needs_prompt)
         self.assertIn("provisional", needs_prompt)
         for prompt in (factory.get_sys_prompt(), factory.get_plan_mode_sys_prompt()):
-            self.assertIn("Treat it as a checklist, not a script", prompt)
+            self.assertIn("When the data contradicts a need, revise it", prompt)
 
     def test_information_needs_resurfaced_once_tables_are_retrieved(self):
-        """The plan's needs are repeated in the state prompt, with the demand to
-        resolve them from data, only after there are tables to check against."""
+        """The plan's needs are repeated in the state prompt, with how to
+        resolve them, only after there are tables to check against."""
         factory = self.conductor.prompt_factory
         needs = ["Does the data mark some records as excluded?", "Which year?"]
         args = (1, self.conductor.state, [], [], [], "q", [], [])
@@ -1223,7 +1223,7 @@ class ConductorTests(unittest.TestCase):
             )
         self.assertIn("1. Does the data mark some records as excluded?\n   -> UNRESOLVED", with_tables)
         self.assertIn("2. Which year?\n   -> resolved: assumption: 2020", with_tables)
-        self.assertIn("resolve your information needs from the data", with_tables)
+        self.assertIn("each needs a resolution before T and S are both defined", with_tables)
 
 
 if __name__ == "__main__":

@@ -17,14 +17,15 @@ from pneuma_seeker.shared.schemas.language_model.option import LLMOption
 from pneuma_seeker.shared.schemas.language_model.role import Role
 from pneuma_seeker.shared.str_processor import dataframe_to_preview_str
 from pneuma_seeker.services.core.action_set.sql_notes import (
-    BATCHES,
+    MEMORY_LIMITS,
     CTE_IN_CREATE,
     DATASET_QUALIFIED,
     DB_API_VARIABLES,
+    DUCKDB_CAST,
     DUCKDB_DIVISION,
     NO_ESCAPED_NEWLINES,
     NO_NEW_CONNECTION,
-    PREFER_SQL,
+    STATISTICS,
     WORKSPACE_TABLES,
 )
 
@@ -379,8 +380,8 @@ class ContextExtraction(Action, Applicable):
     - {DB_API_VARIABLES}
 - {DATASET_QUALIFIED}
 - When referencing target tables in T or external tables, use the table name directly.
-- {PREFER_SQL}
-- {BATCHES}
+- {MEMORY_LIMITS}
+- {STATISTICS}
 - {CTE_IN_CREATE}
 - {NO_ESCAPED_NEWLINES}
 - The result MUST be materialized using:
@@ -390,6 +391,7 @@ class ContextExtraction(Action, Applicable):
 - Allowed libraries: Pandas, NumPy, SciPy.
 - {NO_NEW_CONNECTION}
 - {DUCKDB_DIVISION}
+- {DUCKDB_CAST}
 - Output ONLY the Python code. No markdown fences, no explanation."""
 
     @staticmethod

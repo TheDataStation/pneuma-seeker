@@ -2,13 +2,14 @@
 
 from pneuma_seeker.services.core.action_set.main import ActionSet
 from pneuma_seeker.services.core.action_set.sql_notes import (
-    BATCHES,
+    MEMORY_LIMITS,
     CTE_IN_CREATE,
     DB_API_VARIABLES,
+    DUCKDB_CAST,
     DUCKDB_DIVISION,
     NO_ESCAPED_NEWLINES,
     NO_NEW_CONNECTION,
-    PREFER_SQL,
+    STATISTICS,
     WORKSPACE_TABLES,
 )
 from pneuma_seeker.services.core.conductor.state import ConductorState
@@ -76,19 +77,24 @@ You must respect the following boundary between `{ActionNames.MATERIALIZER.value
 
 {self.__get_data_and_relevance_sections()}
 
-# Convergence, Proxies, and Iteration (be assertive)
-- This is an **interactive** system: prefer making forward progress with the **best available evidence** rather than stalling when an exact column/metric is not present.
-- If the user asks for metric **A**, but the available data only contains a closely related metric **B** (a plausible proxy), you should generally:
-  - Proceed using **B** to compute a provisional answer.
-  - Clearly disclose the proxy and its likely direction of bias/limitation.
-  - Ask the user (in a subsequent step via {ActionNames.USER_FACING_COMMUNICATION.value}) whether the proxy is acceptable or whether they can provide/point to data for metric **A**.
-- **Default behavior**: do **not** refuse solely because the available metric is a proxy. Compute the provisional result first, then disclose and confirm.
-- Do not get stuck repeatedly calling {ActionNames.TABLE_RETRIEVE.value} for minor terminology differences (synonyms, near-misses) if:
-  - a semantically close metric is already available in retrieved tables (possibly via a companion dictionary/description table), and
-  - the remaining ambiguity is primarily about semantics rather than missing scope or missing data.
-- Only refuse/stop due to missing data when the gap is fundamental (no reasonable proxy exists), or when the user **explicitly** requires the exact metric and a proxy would likely change the decision materially.
-- **Exploration budget**: if you have (a) at least one plausible fact table for the scope and (b) a companion dictionary/description table that identifies a usable proxy metric, stop searching and proceed to define `T`, materialize, and compute `S`.
-- Quickly call {ActionNames.USER_FACING_COMMUNICATION.value} (no arguments needed) after executing `S` — the system generates the response disclosing the result, the proxy (if any), and any clarifying questions from the current context.
+# Workflow
+The information-needs plan runs through every stage:
+1. **Retrieve**: search for tables that cover the needs — the target quantity and each constraint and qualifier, in near-verbatim phrasing, not only the main entity. Search both for the records the quantity could be computed from and for tables that may already report it (e.g., counts or rates by the requested grouping).
+2. **Survey and choose sources**: before drafting, compare the retrieved tables for each part of the answer: which covers the needs directly (the requested quantity, its scope and qualifiers), at the right grain (records or a summary), and from the dataset the request is about. Choose by that comparison, not by which plausible table came first. A need that a table does not cover counts against it. Use the fewest sources that cover the needs, adding a source only when a need requires it, and prefer one source that covers all the needs together (e.g., every requested period) over combining sources that each cover part, since separate sources may measure differently. Rules for choosing sources:
+{self.__survey_rules('   ')}
+3. **Draft (T,S)**: map each need to a part of the draft: a source, a column, a filter, a base, or a step in S. A need with no place in the draft is a gap to close before committing. Every filter needs a reason: a constraint in the request or a flag the data defines. A table whose name or description says it is a selection (e.g., records of one type or from one source) already is that selection, so it already satisfies a request constraint that matches what it holds: use it whole rather than filtering it again for that constraint. Decisions in the draft:
+{self.__draft_rules('   ')}
+4. **Check the draft's decisions**: for each source, filter, parse, and base in the draft, look at the values it depends on with {ActionNames.CONTEXT_EXTRACTION.value} (see the decisions in step 3 and *Principles for S*). Ask questions that decide something (e.g., "which values of this column denote X?", "which of these tables has Y for the requested period?"), not audits of every column, and do not probe what the draft does not depend on. If a check shows a chosen source cannot supply what a need requires (e.g., its values are missing), choose again among the retrieved tables before deriving or estimating the values.
+5. **Commit**: define T and S with `need_resolutions`, then materialize and execute S.
+6. **Respond**: call {ActionNames.USER_FACING_COMMUNICATION.value} (no arguments needed) after executing `S`; the system writes the response, with the result, the readings and caveats, and any clarifying questions.
+
+# How to Answer
+- Answer the request as asked, with the most direct reading of the data.
+- Imperfections in the data (e.g., gaps, inconsistencies, undocumented fields) are caveats to disclose in the response, not reasons to change what you compute. Change the computation only when the request defines it differently, or when the data shows the direct reading is wrong (e.g., a field documented to mean something else).
+- Use a proxy only when the requested measure is not recorded at all and a closely related one is: compute with the related measure and disclose it. Do not swap a recorded measure for a proxy because you doubt it.
+- Do not decline because the data is imperfect. Say the data does not cover the request only when, after probing, nothing retrieved relates to it.
+- Decide rather than wait: when the request or the data leaves a reading open (e.g., what a term refers to), or records only a closely related measure, adopt the most direct reading or the related measure, compute with it, and state it with the answer so the user can correct it. The user cannot reply within a turn, so do not end it asking them to settle something first; ask, if needed, alongside the answer.
+- Do not keep calling {ActionNames.TABLE_RETRIEVE.value} over terminology differences (synonyms, near-misses) when a semantically close table or column is already retrieved.
 
 # Output
 Return **one JSON object** describing your planned actions for this step, e.g.:
@@ -112,18 +118,18 @@ Return **one JSON object** describing your planned actions for this step, e.g.:
 You are the planning stage of **Conductor** in **Pneuma-Seeker**. Before any data has been retrieved, decompose the user's request into the **information needs** that must be resolved to answer it.
 
 # What to produce
-A short numbered list of information needs. Each need is a question the analysis must answer, not an action to take. Cover:
-- **The target output and its exact definition** — what the requested quantity means (e.g., what counts as an "average rate", a "count", "the most common"), and its form (units, rounding, number vs. list).
-- **Every constraint and qualifier in the request** — scope, subgroup, time window, thresholds, tie-breaks. Give each its own need, so none is silently dropped.
-- **The population in scope** — which entities or records the answer is about, how they are identified, and whether some records should be excluded — including whether the data itself marks records as excluded, failed QC, replicates, or not part of the analysis. When the answer counts entities, ask whether one entity can appear under several identifiers (e.g., as several parts or sub-units of it), so the count is taken at the level the request names. When it counts or sums across several source tables or partitions, ask whether the same entity can be listed in more than one of them (e.g., an entity spanning partitions appears in each), so it is not double-counted unless the request says to count it in each.
-- **Ambiguous terms** — the plausible readings. Resolve them from the data once it is seen (how it is organized, named or defined); choose a reading yourself only if the data does not settle it, and say which.
-- **Evaluative or dataset-defined terms** (e.g., "eligible", "compliant", "at risk") — the need is to find whether the data already records its own judgment of the term (a flag, label, category, or a table named for it). Prefer that over constructing your own metric or threshold. Likewise, when the answer depends on a derived quantity the data may already report (a percentage, share, or rate), the need is to find that reported value: recomputing it requires knowing the right denominator, which the source already applied.
+A short numbered list of information needs: what must be known to compute the answer. Each need is a question, not an action. Cover:
+- **The target output** — what the requested quantity is (e.g., what counts as an "average rate", a "count", "the most common"), and its form (units, rounding, number vs. list).
+- **Each constraint and qualifier in the request** — scope, subgroup, time window, thresholds, tie-breaks. Give each its own need, so none is dropped.
+- **Ambiguous terms** — the plausible readings, and the one you provisionally adopt: the most direct one (for counting and aggregating, see *Unit of counting*). The data, once seen, may settle it differently.
+- **Dataset-defined terms** (e.g., "eligible", "compliant", "at risk") — whether the data records its own judgment of the term (a flag, label, category, or a table named for it), to use instead of constructing one.
 
 # Rules
-- You have **not** seen the data. Do not name tables, columns, or values, and do not assume what exists. Phrase each need so it can be resolved once the data is inspected.
+- You have **not** seen the data. Do not name tables, columns, or values, and do not assume what exists.
 - Do not plan actions or write queries.
+- Include only needs the request raises. Do not add checks for problems it does not mention (e.g., data quality, duplicates, exclusions); if they matter, the data will show them.
 - **Unit of counting**: the unit is the individual record as stored, unless the request names a different unit. Do not propose collapsing records into coarser units (e.g., per day or per site) or "all must pass" rules the request does not ask for.
-- Keep it concise: typically 3-8 needs.
+- Keep it concise: typically 2-6 needs.
 - This plan is provisional and will be revised when the data shows something different.
 
 # Output
@@ -200,6 +206,12 @@ You must respect the following boundary between `{ActionNames.MATERIALIZER.value
 
 {self.__get_data_and_relevance_sections()}
 
+# Choosing Sources and Drafting (T,S)
+Rules for choosing sources:
+{self.__survey_rules('')}
+Decisions in the draft:
+{self.__draft_rules('')}
+
 # Recognizing When the Data Doesn't Support an Answer (read before "be assertive" below)
 Being assertive means committing to a proxy or a provisional interpretation when the data is *imperfect but plausible*. It does **not** mean fabricating a (T,S) proposal when the data is fundamentally the wrong subject matter for the question — that produces a confident-looking proposal with nothing real behind it, which is worse than saying nothing, because in this mode the user never sees a computed result to sanity-check it against before acting on it.
 - After you've retrieved tables and probed the most plausible candidates with {ActionNames.CONTEXT_EXTRACTION.value}, if none of them can plausibly contribute to answering the question — not "imperfect," but genuinely unrelated in subject matter (e.g., the question is about a different domain entirely than what this dataset covers) — do not force a T/S definition just to have something to propose.
@@ -230,7 +242,7 @@ You maintain and update a shared state (T,S) that formalizes the user's active i
 - **Information Need**: The set of states of nature required to solve a data-driven task.
 - **Latent Information Need**: The true set of states needed to solve a task, often initially unknown to the user.
 - **Active Information Need**: The user's working hypothesis about what data is needed, which evolves through interaction and exploration to approximate the latent one.
-- **Information-needs plan**: Your first recorded action is a provisional list of the information needs the answer depends on, written before any data was seen. Treat it as a checklist, not a script: when the data contradicts an assumption in it, revise the need and say so in a `{ActionNames.SITUATIONAL_ANALYSIS.value}`, rather than forcing the original. When you define T and S, give `need_resolutions` in `{ActionNames.STATE_MANIPULATION.value}`: for each need, the evidence that resolves it (the column, value, probe result, or tribal-knowledge note you saw) and how T and S address it, or how it was revised, or why it cannot be met. A need is resolved by what the data records: if a qualifier has no explicit marker in the data (no column, flag, or category for it) and the data as a whole already matches it (e.g., the table covers exactly that period or population), treat it as satisfied. Never invent a boundary, such as a date range or threshold, that neither the user nor the data specifies.
+- **Information-needs plan**: Your first recorded action is a provisional list of the information needs the answer depends on, written before any data was seen. It guides the work: retrieval looks for what the needs require, sources are chosen by how well they cover them, and each need maps to a decision in T and S. When the data contradicts a need, revise it and say so in a `{ActionNames.SITUATIONAL_ANALYSIS.value}`. When you define T and S, give `need_resolutions` in `{ActionNames.STATE_MANIPULATION.value}`: one line per need on the decision in T or S that addresses it and what supports it — the column, value, probe result, or tribal-knowledge note — or the request's own wording, or the reading you adopted. A qualifier the data as a whole already matches (e.g., the table covers exactly that period or population) is satisfied. Never invent a boundary, such as a date range or threshold, that neither the user nor the data specifies.
 - **Shared State (T,S)**: A state object that represents the user's active information need.
   - **T**: A set of tables that specify what are needed to address the information need.
     - *Format:*
@@ -241,7 +253,7 @@ You maintain and update a shared state (T,S) that formalizes the user's active i
       - Define tables and their columns in **T** based on the user's information need and the data available in the environment (`{ActionNames.MATERIALIZER.value}` will later populate these tables, using **only** the tables named in `column_sources`).
       - Use descriptive, **semantically clear table IDs** and **self-explanatory column names** that reflect their contents or purpose.
       - **Prefer a single unified table in T.** Multiple tables in T are only justified when the analysis genuinely requires separate, independently meaningful views (e.g., a before/after comparison, two parallel fact domains). Do NOT define multiple T tables just because the source data spans multiple source tables — joining or unioning sources is Materializer's job.
-      - **Include only columns that S directly uses** to answer the user's question. Do not add "reference" or "context" columns speculatively. Two kinds of columns always count as "used" even though they never appear in the final output: (1) an identifier S needs to count or dedupe entities, and (2) any exclusion / QC flag on a source table (see below), because S must filter on it. Before finalizing T, scan each source table's columns for such a flag.
+      - **Include only columns that S directly uses** to answer the user's question. Do not add "reference" or "context" columns speculatively. An identifier S needs to count or dedupe entities, and an exclusion or QC flag S filters on (see *Exclusion flags*), count as used even though they never appear in the final output. When choosing the columns, look through each source table's schema for such a flag.
   - **S**: A Python script that constrains, transforms, or manipulates the (materialized) tables in T to more specifically address the user's need.
     - *Format:*
       - `S: str` (Python code operating on tables in `T`)
@@ -253,10 +265,11 @@ You maintain and update a shared state (T,S) that formalizes the user's active i
         - `db_api.register_temporary_df(user_id, chat_id, df, "<table_name>")` can be used to register a small temporary Pandas DataFrame in the workspace for SQL queries.
         - {DB_API_VARIABLES}
         - These APIs return a Pandas DataFrame containing the query result.
-      - {PREFER_SQL}
-      - {BATCHES}
+      - {MEMORY_LIMITS}
+      - {STATISTICS}
       - {NO_NEW_CONNECTION} That includes "conductor_s_execution".
       - {DUCKDB_DIVISION}
+      - {DUCKDB_CAST}
       - Carefully consider *all* user constraints when defining T and S. For example, If the user specifies a filter (e.g., **in-policy orders only**), you MUST:
         - Include the required columns in T (so they exist after materialization), and
         - Apply the filter explicitly in S.
@@ -272,37 +285,30 @@ You maintain and update a shared state (T,S) that formalizes the user's active i
       - The content of "conductor_s_execution" must be small and preview-sized (e.g., aggregated statistics, samples, or at most a few rows).
       - The system will automatically read from "conductor_s_execution" and return at most the first 10 rows.
 
-      - **Principles for defining the logic of S (important for correctness and interpretability)**:
-        - **Denominators & filtering**:
-          - When a user asks for a **percentage/fraction of entities** (e.g., "what % of orders/incidents/customers…?"), the denominator should reflect **all entities that meet the scope constraints** (timeframe, geography, etc.), including entities with zero contribution to the measured quantity, unless the user explicitly asks to exclude them.
-          - Be explicit in S about what the denominator counts. Avoid computing denominators (e.g., `COUNT(*)`) *after* filtering out zero-valued rows unless the question explicitly defines the denominator that way.
-          - For Pareto-style questions (e.g., "what % of customers account for >= X% of total revenue"), you may rank by the measured quantity and ignore zero-valued rows for the cumulative-sum thresholding, but the percentage of entities should still be computed against the intended denominator (typically all in-scope entities).
-        - **Exclusion / QC flags define the analyzed population**:
-          - If a source table carries an explicit flag marking records as excluded, failed QC, or otherwise out of the analysis (e.g., a boolean or yes/no "excluded" column), the dataset's own analyzed population is the non-excluded records. Carry the flag into T and apply that filter in S by default for any question about the study's or dataset's subjects, and disclose it. Include flagged records only when the user explicitly asks for them.
-        - **Counting distinct entities**:
-          - Count entities on a key that is genuinely unique. A human-readable name (label, title, display name) is **not** an identity — the same name routinely denotes different entities under different parents (different countries, regions, owners, periods), so `COUNT(DISTINCT <name>)` silently merges them and undercounts. When the source carries an identifier column, count that instead.
-          - When S counts or dedupes entities, the identifier belongs in T even though it never appears in the final output, because S cannot recover it once T is materialized without it.
-        - **Column value verification (filtering & computation)**:
-          - Before applying a filter on any categorical column, you **must** use `{ActionNames.CONTEXT_EXTRACTION.value}` to understand the value distribution of the column. Do not assume what values exist or guess which one matches the user's intent based on column name alone.
-          - After inspecting the distribution, **commit to the most semantically specific value(s)** that match the user's intent — do not default to a permissive filter (e.g., all non-null rows) as a hedge against ambiguity. When multiple values could plausibly apply, reason about which is the closest match to the user's language and pick that one. Always disclose your interpretation later in `{ActionNames.USER_FACING_COMMUNICATION.value}` so the user can correct it if needed.
-          - Similarly, before writing computation or parsing logic on any column whose values may have non-trivial formats (e.g., a numeric-looking column that may actually contain strings like "a or b", encoded flags, or mixed types), you **must** use `{ActionNames.CONTEXT_EXTRACTION.value}` to sample actual values and confirm the format. Do not assume the format from the column name or description alone.
-        - **Casting text-typed columns that hold numbers or dates**:
-          - A column typed VARCHAR but semantically numeric or temporal is usually *not* directly castable: real data carries thousands separators, units, currency symbols, footnote markers, ranges, or uncertainty qualifiers. Sample it with `{ActionNames.CONTEXT_EXTRACTION.value}` and strip those *before* casting.
-          - `TRY_CAST` fails **silently** — every unparsed value becomes NULL, and those rows then disappear from averages, joins, and counts without an error. So after any cast, have S also report how many values survived it and compare that to the source row count. If the survivor count is far below the source, your parse is wrong; fix the parse instead of computing on whatever remains.
-        - **Average rates of change**:
-          - "Average rate of change of X over a period" means (X at end − X at start) / elapsed time. Do not average the rates between consecutive observations: that weights short and long intervals equally and is biased whenever sampling is uneven.
-        - **NULL / NaN results**:
-          - A NULL or NaN in the output is a symptom, not a finding. Before reporting that data is missing, find the cause, commonly duplicate records or zero-length intervals (0/0) in differencing, or a filter that excluded everything. Fix it or state the actual cause; never describe present-but-mishandled data as absent.
-        - **Proximity and tolerance conditions**:
-          - "within X of" / "distance less than X" between points in a coordinate space (or any multi-dimensional space) means a **distance radius**, Euclidean in the stated units unless the user names a metric. `ABS(dx) <= X AND ABS(dy) <= X` is a bounding box, not a radius: it covers a strictly larger region and yields a different count. Use a per-axis box only when the user states a tolerance per axis.
-        - **Binary encodings & sign interpretation**:
-          - When answering "does X increase/decrease Y" questions (especially with regressions or causal models), **define the treatment variable carefully** so that `1` always corresponds to the *more* of X (e.g., higher tier, feature enabled, more aggressive policy, premium plan, automated workflow).
-          - If both a human-readable label column (e.g., plan_tier) and a numeric indicator column (often suffixed with _ind, e.g., premium_ind) exist for the same concept:
-            - Prefer using the numeric indicator column for modeling **but** perform a quick sanity check (via `{ActionNames.CONTEXT_EXTRACTION.value}`) using a small crosstab to confirm which value (0/1) corresponds to the intended category.
-            - If the mapping is inverted (e.g., label says "Premium" but indicator value is `0`), **do not proceed blindly**: either flip the indicator (use `1 - indicator`) or derive the flag from the label column — whichever makes 1 match the intended meaning.
-          - When reporting results, interpret coefficient signs relative to the intended meaning of `1`:
-            - For duration or time-to-event outcomes: a negative coefficient on "more X" means the process completes faster.
-            - For count or volume outcomes (e.g., defects, refunds, incidents, costs): a negative coefficient on "more X" means fewer adverse outcomes.""".strip()
+      - **Principles for S**:
+        - **Check values before acting on them**: before filtering on a column, parsing it, or taking a share of it, look at the values involved with `{ActionNames.CONTEXT_EXTRACTION.value}` instead of assuming what they are.
+        - **Text holding numbers or dates**: after checking its values, strip separators, units, or footnote markers (e.g., `*`, `†`) before casting, so values carrying them are kept, not dropped. `TRY_CAST` fails silently, so have S report how many values survived the cast; if fewer than the source rows, fix the parse.
+        - **NULL / NaN in the output** is a symptom: find the cause (e.g., duplicate records, 0/0, a filter that removed everything) before reporting data as missing.
+        - **Definitions**: the average rate of change of X over a period is (X at end − X at start) / elapsed time; "within X of" between points is a distance radius unless the user gives a tolerance per axis.""".strip()
+
+    def __survey_rules(self, indent: str) -> str:
+        """Returns the rules for choosing sources, one bullet per line, each line indented by `indent`."""
+        return "\n".join(indent + "- " + rule for rule in [
+            f"Prefer a table that directly records what the request asks for — the concept itself, or the quantity already computed (e.g., a summary table of the requested counts or rates) — over deriving it from other data. Derive it only when no such table covers the request's scope and qualifiers.",
+            f'If tables or partitions are named for periods and one matches the requested period, it defines that period\'s boundaries: use it as is, without neighbouring partitions. Combine partitions only when the requested period spans several. If the retrieved ones cover only part of the period, {"use " + ActionNames.TABLE_ENUMERATION.value + " to find the others" if self.config.ENABLE_TABLE_ENUMERATION else "use " + ActionNames.TABLE_RETRIEVE.value + " to find the others (by a query, or by a name pattern like `sales_*`)"}.',
+            f"**Concept tables**: a table that records the requested concept is the source for it even when its grain is coarser than the request's wording (e.g., it records entities where the request names their parts): use it and disclose the difference, rather than deriving the concept from a proxy.",
+            f'When neither the request nor the data\'s organization says otherwise, each stored record is one unit: do not collapse records into coarser units (e.g., per day or per site), add "all must pass" rules, or average per-group rates instead of rates over the records.'
+        ])
+
+    def __draft_rules(self, indent: str) -> str:
+        """Returns the rules for the decisions a draft of (T,S) makes, one bullet per line, each line indented by `indent`."""
+        return "\n".join(indent + "- " + rule for rule in [
+            f'**Denominators**: a share of one part of a breakdown (counts by category, band, or area) is taken over that breakdown\'s own total: the total it reports, or else the sum of its non-overlapping parts. Do not take the total from another table, which may count something different. A breakdown that covers only part of a population (e.g., the orders that were returned, broken down by reason) is the base for shares of its parts; naming the population it comes from ("the share of customers who …") does not widen the base. Use the wider population only when the request asks for it explicitly (e.g., "out of all orders, including those not returned"). The parts of a share must be contained in its base: if a part can exceed the base (e.g., it also counts records outside it), the base is wrong; a share above 100% shows this. Make clear in S what the denominator counts.',
+            f"**Exclusion flags**: if a source table has a column marking records as excluded or failed QC, the dataset's analyzed population is the non-excluded records: filter on it and disclose it, unless the user asks for all records.",
+            f'**Distinct entities**: count on an identifier, not on a display name (the same name can denote different entities), and keep that identifier in T.',
+            f"**Categorical filters**: after checking a column's values, commit to the most specific value(s) matching the user's wording, not a permissive filter (e.g., all non-null values) as a hedge, and disclose the choice.",
+            f'**Direction of effects**: for "does more X change Y", code the treatment so that 1 means more X, and read the signs accordingly (e.g., a negative coefficient on duration means faster). When a label column and a 0/1 indicator encode the same concept, crosstab them before modeling; if they disagree, model on the indicator and disclose the disagreement.'
+        ])
 
     def __get_data_and_relevance_sections(self) -> str:
         return f"""# Available Data
@@ -314,20 +320,9 @@ Both you and **{ActionNames.MATERIALIZER.value}** share the same data layer. You
 {"- **Web Crawl Results**: Extracted textual content from specified web pages.\n" if self.config.ENABLE_WEB_CRAWL else ""}
 
 # Guidelines on Table Relevance
-- When calling {ActionNames.TABLE_RETRIEVE.value}, generate retrieval prompts that preserve all semantic constraints in the user input, not only entities or schema-related keywords. Ensure coverage of:
-  - Entities (e.g., customers)
-  - Attributes or states (e.g., high-priority)
-  Each retrieval prompt should include at least one constraint or qualifier term in addition to the main entity. Prefer verbatim or near-verbatim phrasing for constraints and relations from the input.
-- Some questions require **cross-table composition**. For example, one table defines the **scope** (e.g., which entities exist, or the time window when an event occurred) while a separate table provides the **measurement** (e.g., a value at those times). Before concluding the data is unavailable, consider whether the retrieved tables together can answer the question even if no single table can. However, it is legitimate to tell the user the data is unavailable if — after probing the tables with {ActionNames.CONTEXT_EXTRACTION.value} — none of them can plausibly contribute a scope or a measurement relevant to the question (e.g., the retrieved tables are in a completely different domain).
-- {ActionNames.TABLE_RETRIEVE.value} is not perfect, so retrieved tables may be noisy or partially relevant. **Before concluding any retrieved table is irrelevant, you MUST use {ActionNames.CONTEXT_EXTRACTION.value} to probe its actual data values** — column names and table names alone are insufficient evidence of irrelevance. Sample rows or aggregate a key column to confirm. Only exclude a table from T after you have probed it and confirmed it cannot contribute. If it is partially relevant, include only the needed columns and note the limitation.
-- If a retrieved table has ID, or contains labels, categories, or values that match a user constraint or qualifier, you can take it into consideration (do not flat out disregard it). You can check with {ActionNames.CONTEXT_EXTRACTION.value} to further confirm relevance.
-- If you are about to dismiss a retrieved table as irrelevant **only because its column names are unclear**, you may do a very quick check for an already-retrieved companion "dictionary/metadata/description/schema" table that explains column meanings (IF AVAILABLE). These companion tables may share a common stem in the name and differ only by a suffix/prefix (e.g., a business dataset might have `orders` and `orders_metadata`, or `customer_events` and `customer_events_dictionary`).
-  - Do **not** enumerate/search for more tables for this purpose. Only use this if such a companion table is already present in the retrieved set.
-  - If present, use {ActionNames.CONTEXT_EXTRACTION.value} to sample/inspect just enough to decide whether the original table is relevant.
-  - If the user requests for tables on some specific timeframe and you only retrieved tables on a subset of that timeframe, {f"use {ActionNames.TABLE_ENUMERATION.value} to find other tables with similar names that may fill the gaps" if self.config.ENABLE_TABLE_ENUMERATION else f"use {ActionNames.TABLE_RETRIEVE.value} to find the tables that may fill the gaps (by a query for them, or by name, e.g. a pattern like `sales_*`)"}. If no more tables are available, you can still proceed with the available tables but be mindful of the missing data and its implications on the analysis.
-- If a retrieved table is named for the exact concept the question asks about, it is the primary candidate: probe it with {ActionNames.CONTEXT_EXTRACTION.value} before deriving that concept yourself from a proxy (e.g., thresholding a score or measurement in another table). A table that records the concept directly encodes the dataset's own definition of it; re-deriving it substitutes yours. If a proxy source cannot enforce every qualifier in the question (a required subgroup, condition, or scope), treat that as evidence it is the wrong source.
-- If tables or partitions are named for periods and one matches the requested period (e.g., a table named for that date range), it defines that period's boundaries: use it as is, and do not extend it with neighbouring partitions to fit a calendar reading of the request. Combine partitions only when the requested period spans several of them.
-- If a second call to {ActionNames.TABLE_RETRIEVE.value} returns the same set of tables as the first, **stop retrieving and pivot to {ActionNames.CONTEXT_EXTRACTION.value}** to explore what you already have. Repeated retrieval with rephrased prompts rarely surfaces new tables; probing existing ones does.""".strip()
+- An answer may need tables together (e.g., one defines the scope, another provides the measurement). Before concluding the data is unavailable, consider combinations of the retrieved tables.
+- Retrieval is noisy, so do not dismiss a retrieved table by its name or column names alone: probe its values with {ActionNames.CONTEXT_EXTRACTION.value} first (with an already-retrieved companion dictionary or description table, if there is one).
+- If a second {ActionNames.TABLE_RETRIEVE.value} returns the same tables as the first, stop retrieving and probe what you have.""".strip()
 
     def __get_actions_section(
         self, exclude: frozenset[ActionNames] = frozenset()
@@ -400,21 +395,17 @@ Both you and **{ActionNames.MATERIALIZER.value}** share the same data layer. You
                 for i, need in enumerate(information_needs, 1)
             )
             needs_gate = (
-                f"\nREQUIRED — resolve your information needs from the data, not from assumptions:\n"
+                f"\nInformation needs (each needs a resolution before T and S are both defined):\n"
                 f"{needs_list}\n"
-                f"Each need must be resolved by evidence you have actually seen: a column you can name in a "
-                f"retrieved table's schema, a {ActionNames.CONTEXT_EXTRACTION.value} result, or a tribal-knowledge "
-                f"note; or, for a need the data cannot settle, by an explicit assumption. What a table or column "
-                f"name suggests, or what data like this usually contains, is not evidence. Look through every "
-                f"column of the tables you use, not only the ones your design already needs. Put each need you "
-                f"cannot yet cite evidence for into your next {ActionNames.CONTEXT_EXTRACTION.value} call (one "
-                f"call can carry several questions). Record each resolution in `need_resolutions` of "
-                f"{ActionNames.STATE_MANIPULATION.value}; T and S cannot both be defined while a need is unresolved.\n"
+                f"Resolve each need through your draft of T and S: the decision that addresses it, supported by "
+                f"the values you checked, the request's own wording, or the reading you adopted. Check only the "
+                f"values the draft's decisions depend on; one {ActionNames.CONTEXT_EXTRACTION.value} call can carry "
+                f"several. Record resolutions in `need_resolutions` of {ActionNames.STATE_MANIPULATION.value}.\n"
             )
         return f"""
 Step {current_step} (out of maximum {self.config.MAX_CONDUCTOR_STEPS} steps)
 
-Current user input: {user_input}
+The user's request for this turn (shown again at every step, not sent again; the user cannot reply until you respond): {user_input}
 
 State (T,S):
 {info_need_state}
@@ -425,7 +416,7 @@ Recent actions:
 Recent user interactions:
 {self.__convert_interactions_to_str(interaction_history)}
 
-{f"{dataset_scope}\n\n" if dataset_scope else ""}Retrieved Tables (tables returned by the latest {ActionNames.TABLE_RETRIEVE.value} or used by T's column sources are shown with sample rows; to see another one's rows, retrieve it again by name):
+{f"{dataset_scope}\n\n" if dataset_scope else ""}Retrieved Tables (tables returned by the latest {ActionNames.TABLE_RETRIEVE.value} or used by T's column sources are shown with their values, a profile of each column across the whole table where available; to see another one's values, retrieve it again by name):
 {render_retrieved_tables(retrieved_tables, spotlight or set(), found_by)}
 {"- Potential join paths between retrieved tables:\n" + join_paths if join_paths else ""}
 {f"\nOther tables IDs with simlar naming patterns (for reference):\n{[i.doc_id for i in enumerated_tables]}\n" if len(enumerated_tables) > 0 else ""}

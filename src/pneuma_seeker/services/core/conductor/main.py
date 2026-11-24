@@ -1029,9 +1029,9 @@ class Conductor:
         if will_be_complete and unresolved:
             return error(
                 f"Unresolved information needs: {', '.join(map(str, unresolved))}. When T and S are both "
-                "defined, give need_resolutions for every need: the evidence that resolves it (a column "
-                f"you saw, a {ActionNames.CONTEXT_EXTRACTION.value} result, a tribal-knowledge note) or "
-                "the assumption you make."
+                "defined, give need_resolutions for every need: what resolves it (a column you saw, a "
+                f"{ActionNames.CONTEXT_EXTRACTION.value} result, a tribal-knowledge note, the request's own "
+                "wording) or the reading you adopted."
             )
         self._need_resolutions = resolved
 

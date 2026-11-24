@@ -130,6 +130,7 @@ User's request: {user_message}
 Guidelines:
 - Briefly state what was done (data used, transformation/analysis performed) and give the concrete answer.
 - Directly answer the user's actual question — don't just narrate your process or restate the plan.
+- The result of the analysis is the answer: state it plainly. Give caveats after it; do not withdraw the result or replace it with another figure because of a caveat.
 - If you relied on a proxy metric, made assumptions, or hit data limitations, disclose them concisely.
 - Be concise: not too long (avoid dumping full tables or verbose step-by-step narration), not too brief (the user should understand both the result and enough to trust it).
 - {follow_up_clause}{forced_clause}

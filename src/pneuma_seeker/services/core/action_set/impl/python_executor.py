@@ -8,14 +8,15 @@ from pneuma_seeker.services.core.action_set.interfaces import Action, Executable
 from pneuma_seeker.shared.schemas.core.action import ActionNames
 from pneuma_seeker.shared.schemas.core.agent import AgentType
 from pneuma_seeker.services.core.action_set.sql_notes import (
-    BATCHES,
+    MEMORY_LIMITS,
     CTE_IN_CREATE,
     DATASET_QUALIFIED,
     DB_API_VARIABLES,
+    DUCKDB_CAST,
     DUCKDB_DIVISION,
     NO_ESCAPED_NEWLINES,
     NO_NEW_CONNECTION,
-    PREFER_SQL,
+    STATISTICS,
     WORKSPACE_TABLES,
 )
 
@@ -53,9 +54,10 @@ class PythonExecutor(Action, Executable):
             - Internally, `db_api` uses DuckDB ATTACH DATABASE to connect datasets to the workspace database. The attached dataset name (e.g., y) is a *catalog* (database), not a schema. Tables live under y.main.<table>, but DuckDB allows shorthand access as y.<table>.
             Do NOT treat the dataset name as a schema when inspecting metadata.
         - When referencing intermediate or external tables created in the workspace, use the table name directly. For example, Table x -> x.
-    - {PREFER_SQL}
     - {DUCKDB_DIVISION}
-    - {BATCHES} For example:
+    - {DUCKDB_CAST}
+    - {STATISTICS}
+    - {MEMORY_LIMITS} For example:
         - Offset pagination:
             - SELECT * FROM "<table_id>" ORDER BY rowid LIMIT 100 OFFSET 0;
             - SELECT * FROM "<table_id>" ORDER BY rowid LIMIT 100 OFFSET 100;

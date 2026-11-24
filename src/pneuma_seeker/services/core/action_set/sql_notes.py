@@ -12,6 +12,10 @@ DUCKDB_DIVISION = (
     "DuckDB's `/` is decimal division even between integers (`7 / 2` is `3.5`); "
     "use `//` for integer division."
 )
+DUCKDB_CAST = (
+    "DuckDB's `CAST` of a decimal to an integer rounds to the nearest whole number (`CAST(2.5 AS INTEGER)` is `3`); "
+    "use `floor()` or `trunc()` to drop the fraction."
+)
 
 # The workspace
 WORKSPACE_TABLES = (
@@ -25,8 +29,14 @@ DATASET_QUALIFIED = (
     "When referencing retrieved or enumerated tables, use the dataset-qualified name as provided. "
     'For example, Table x (dataset: y) -> y."x".'
 )
-PREFER_SQL = "Prefer performing transformations directly in SQL instead of loading tables with Pandas."
-BATCHES = "If Python processing is necessary, process data in small batches and never load full tables into memory."
+MEMORY_LIMITS = (
+    "Tables may not fit in memory: never load a full table into Python. Filter or aggregate it "
+    "in SQL first, or read it in batches."
+)
+STATISTICS = (
+    "Compute statistics (e.g., correlations, tests, regressions) with SciPy or NumPy instead of "
+    "writing their formulas in SQL, which can differ in details such as how ties are ranked."
+)
 NO_NEW_CONNECTION = (
     "Do NOT create a new DuckDB connection (no `duckdb.connect()`): it is not linked to the "
     "workspace database, so tables created on it are not visible to the system."

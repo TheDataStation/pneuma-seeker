@@ -8,6 +8,7 @@ from pneuma_seeker.shared.schemas.core.action import ActionNames
 from pneuma_seeker.shared.schemas.core.agent import AgentType
 from pneuma_seeker.services.core.action_set.sql_notes import (
     DATASET_QUALIFIED,
+    DUCKDB_CAST,
     DUCKDB_DIVISION,
 )
 
@@ -61,6 +62,7 @@ class QueryExecutor(Action, Executable):
         - {DATASET_QUALIFIED}
         - When referencing intermediate or external tables created in the workspace, use the table name directly.
         - {DUCKDB_DIVISION}
+        - {DUCKDB_CAST}
     - Args: {{"query": "<SQL query>", "assign_to": "<ID of the resulting intermediate table>"}}\n"""
 
     def get_input_schema(self) -> dict[str, str]:
