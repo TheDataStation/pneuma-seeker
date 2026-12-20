@@ -10,96 +10,33 @@
 
 Questions over data are rarely fully specified up front, and what is actually needed often only becomes clear after seeing what the data contains. (T, S) is the artifact on which both sides converge: the system proposes it from the data, and you refine it until it captures what you mean.
 
-## How it works
+# Getting started
 
-1. **Ask.** The system explores the available data (finding relevant tables and checking assumptions about their contents), defines (T, S), populates T from the source tables (discovering, joining, and cleaning data), and runs S on T to answer. The answer is shown together with the (T, S) it came from.
-2. **Negotiate.** Reply in the chat to change (T, S) (e.g., "count fiscal years, not calendar years"); the system revises it and recomputes the answer. To settle (T, S) before anything is computed, turn on plan mode: the system then stops at proposing (T, S) and only computes once you agree with it.
-3. **Inspect.** Every step remains inspectable: download the populated target views, and an end-to-end script that rebuilds them from the source CSV files.
+Install (Python 3.12):
 
-Because the system's interpretation lives in (T, S) rather than inside a model's reasoning, misunderstandings surface as concrete differences in a schema or a script, which you can see and correct.
-
-# Installation
-
-To install and run `Pneuma-Seeker`, you need to set up both the backend and frontend.
-
-First, copy the environment configuration:
 ```bash
-cp .env.example .env
-```
-Then update values as needed. See [the configuration file](./src/pneuma_seeker/shared/config.py) for all available options.
-
-Next, clone the frontend repository:
-```bash
-git clone https://github.com/TheDataStation/pneuma-seeker-ui.git
+python -m venv .venv && .venv/bin/pip install -r src/pneuma_seeker/requirements.txt
 ```
 
-To spin up the entire system using Docker, run:
+Copy `.env.example` to `.env` and choose your model. One model does everything; any provider works:
+
 ```bash
-docker compose up -d
-cd pneuma-seeker-ui
-docker compose up -d
+MODEL=gpt-6-luna
+PROVIDER=openai
+OPENAI_API_KEY=...
 ```
 
-# Development
+Start Pneuma-Seeker:
 
-## Frontend Development
-
-For frontend development guidelines, refer to the [pneuma-seeker-ui README](https://github.com/TheDataStation/pneuma-seeker-ui/blob/main/README.md).
-
-## Backend Development
-
-We recommend using `Miniconda` (see [installation guide](https://www.anaconda.com/docs/getting-started/miniconda/install/overview)) to manage dependencies. Create and activate a new environment using:
 ```bash
-conda create --name pneuma_seeker python=3.12.12 -y
-conda activate pneuma_seeker
-pip install -r requirements.txt
+PYTHONPATH=src .venv/bin/python -m pneuma_seeker.server.app
 ```
 
-Authentication and authorization depend on Postgres. You can spin up a local instance using Docker:
+Then start the chat UI and open http://localhost:3000. The first account you create is the admin, who adds datasets (upload CSV files or connect a database) and gives other users access to them:
+
 ```bash
-docker compose up postgres -d
+cd chat-ui && npm install && npm run dev
 ```
-
-> Note: If you have a local Postgres instance running, make sure to update the `POSTGRES_HOST` variable in your `.env` file accordingly (e.g., to `localhost`).
-
-Start the backend server:
-```bash
-cd src/pneuma_seeker
-```
-On macOS:
-```bash
-fastapi dev main.py > main.out 2>&1
-```
-Linux/other:
-```bash
-nohup fastapi dev main.py --host 0.0.0.0 --port 8000 >> main.out &
-```
-
-To run unit tests:
-```bash
-# Run from the project root
-python -m pytest tests/
-```
-
-### Running the UI locally
-Navigate to the cloned UI repository and start the development server:
-```bash
-cd pneuma-seeker-ui
-npm run dev
-```
-
-# Next Steps
-## Adding datasets
-Download the datasets in [data_src](data_src/README.md) with:
-```bash
-docker compose exec core python -m pneuma_seeker.services.db.datasets.download
-```
-
-Administrators can add other datasets on the **Datasets** page ("+ Add dataset"): upload CSV, TSV, Parquet or Excel files, or connect a Postgres database, a CSV or Parquet folder, or a DuckDB or SQLite file. Datasets in the old `<dataset>.db` layout are converted with `python -m pneuma_seeker.services.db.datasets.migrate`.
-
-For a complete walkthrough of the system, refer to [quick_start.ipynb](./quick_start.ipynb), which demonstrates how to configure Pneuma-Seeker on a sample dataset.
-
-For a deeper understanding of the system architecture, check out the [architecture overview](/docs/architecture.md) in the `/docs` directory.
 
 # Contributing
 
