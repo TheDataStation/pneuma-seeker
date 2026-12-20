@@ -1,0 +1,11 @@
+duckdb==1.4.2
+pandas>=2.2,<3  # pandas 3's default string type is unreadable by DuckDB 1.4
+numpy>=1.26
+scipy>=1.13
+pydantic>=2.7
+openai>=1.60
+tqdm>=4.66
+tiktoken>=0.8
+mcp==1.28.1
+uvicorn>=0.30
+pytest>=8
