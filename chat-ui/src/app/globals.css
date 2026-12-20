@@ -1,0 +1,244 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  --color-ink: 10 18 24;
+  --color-sand: 249 248 246;
+  --color-sand-strong: 236 234 231;
+  --color-ember: 128 0 0;
+  --color-sea: 0 42 57;
+  --color-slate: 82 90 98;
+  --color-card: 255 255 255;
+  --shadow-soft: 0 18px 50px -28px rgba(10, 18, 24, 0.35);
+}
+
+/* Dark mode: flat neutral greys (page and frame #1e1e1e, cards #262626). */
+.dark {
+  --color-ink: 229 229 229;
+  --color-sand: 30 30 30;
+  --color-sand-strong: 64 64 64;
+  --color-slate: 163 163 163;
+  --color-card: 38 38 38;
+}
+
+@theme inline {
+  --color-ink: rgb(var(--color-ink));
+  --color-sand: rgb(var(--color-sand));
+  --color-sand-strong: rgb(var(--color-sand-strong));
+  --color-ember: rgb(var(--color-ember));
+  --color-sea: rgb(var(--color-sea));
+  --color-slate: rgb(var(--color-slate));
+  --color-card: rgb(var(--color-card));
+  --font-sans: var(--font-sans);
+  --font-display: var(--font-display);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  background: #ffffff;
+}
+
+body {
+  color: rgb(var(--color-ink));
+  font-family: var(--font-sans), system-ui, sans-serif;
+  min-height: 100vh;
+}
+
+.dark,
+.dark body {
+  background: rgb(var(--color-sand));
+}
+
+.font-display {
+  font-family: var(--font-display), "Times New Roman", serif;
+}
+
+.app-shell {
+  background: rgba(255, 255, 255, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.6);
+  box-shadow: var(--shadow-soft);
+  backdrop-filter: blur(18px);
+}
+
+.dark .app-shell {
+  background: rgb(var(--color-sand));
+  border-color: rgba(255, 255, 255, 0.08);
+  box-shadow: none;
+  backdrop-filter: none;
+}
+
+.panel {
+  background: rgba(255, 255, 255, 0.92);
+  border: 1px solid rgba(220, 214, 206, 0.7);
+  box-shadow: 0 12px 30px -22px rgba(21, 26, 30, 0.45);
+}
+
+.dark .panel {
+  background: rgb(var(--color-card));
+  border-color: rgba(255, 255, 255, 0.08);
+  box-shadow: none;
+}
+
+.subtle-ring {
+  box-shadow: inset 0 0 0 1px rgba(203, 196, 187, 0.5);
+}
+
+.dark .subtle-ring {
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.1);
+}
+
+.fade-in {
+  animation: fade-in 0.45s ease-out both;
+}
+
+.rise-in {
+  animation: rise-in 0.35s ease-out both;
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* Rendered, sanitized markdown from assistant messages (see lib/markdown.ts).
+   Tailwind's preflight strips default list/heading/margin styling, so these
+   need to be restored explicitly using the app's existing color variables. */
+.markdown-content {
+  white-space: normal;
+}
+
+.markdown-content > *:first-child {
+  margin-top: 0;
+}
+
+.markdown-content > *:last-child {
+  margin-bottom: 0;
+}
+
+.markdown-content p {
+  margin: 0.5em 0;
+}
+
+.markdown-content h1,
+.markdown-content h2,
+.markdown-content h3,
+.markdown-content h4,
+.markdown-content h5,
+.markdown-content h6 {
+  font-weight: 600;
+  margin: 0.9em 0 0.4em;
+  line-height: 1.3;
+}
+
+.markdown-content h1 {
+  font-size: 1.35em;
+}
+.markdown-content h2 {
+  font-size: 1.2em;
+}
+.markdown-content h3 {
+  font-size: 1.08em;
+}
+.markdown-content h4,
+.markdown-content h5,
+.markdown-content h6 {
+  font-size: 1em;
+}
+
+.markdown-content ul,
+.markdown-content ol {
+  margin: 0.5em 0;
+  padding-left: 1.4em;
+}
+
+.markdown-content ul {
+  list-style: disc;
+}
+
+.markdown-content ol {
+  list-style: decimal;
+}
+
+.markdown-content li {
+  margin: 0.2em 0;
+}
+
+.markdown-content a {
+  color: rgb(var(--color-ember));
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.markdown-content a:hover {
+  opacity: 0.85;
+}
+
+.markdown-content code {
+  background: rgba(var(--color-ink), 0.06);
+  border-radius: 4px;
+  padding: 0.15em 0.4em;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.9em;
+}
+
+.markdown-content pre {
+  background: rgba(var(--color-ink), 0.06);
+  border-radius: 8px;
+  padding: 0.75em 1em;
+  overflow-x: auto;
+  margin: 0.6em 0;
+}
+
+.markdown-content pre code {
+  background: none;
+  padding: 0;
+}
+
+.markdown-content blockquote {
+  border-left: 2px solid rgba(var(--color-sand-strong));
+  padding-left: 0.9em;
+  margin: 0.6em 0;
+  color: rgb(var(--color-slate));
+}
+
+.markdown-content hr {
+  border: none;
+  border-top: 1px solid rgba(var(--color-sand-strong));
+  margin: 1em 0;
+}
+
+.markdown-content table {
+  border-collapse: collapse;
+  margin: 0.6em 0;
+  width: 100%;
+}
+
+.markdown-content th,
+.markdown-content td {
+  border: 1px solid rgba(var(--color-sand-strong));
+  padding: 0.35em 0.6em;
+  text-align: left;
+}
+
+.markdown-content th {
+  font-weight: 600;
+}

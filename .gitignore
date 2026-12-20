@@ -8,7 +8,6 @@ temp
 *.out
 .vscode
 .DS_Store
-pneuma-seeker-ui
 .idea
 .claude
 /src/pneuma_seeker/services/db/datasets/_data/
