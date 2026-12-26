@@ -173,8 +173,9 @@ def materializer_mcp(server: PneumaSeekerServer) -> FastMCP:
         return text if ok else f"Refused: {text}"
 
     @mcp.tool(description='Runs Python next to the data. sql(query) reads data with SQL and returns a pandas DataFrame; it '
-                          'can only read, not write. save(df, "<view>") saves a DataFrame as a view. pandas (pd), numpy (np) '
-                          'and scipy are available. Set `result` to see a value or a table.')
+                          'can only read, not write. To list a dataset\'s tables, use SHOW TABLES FROM <dataset>. save(df, "<view>") '
+                          'saves a DataFrame as a view. pandas (pd), numpy (np) and scipy are available. Set `result` to '
+                          'see a value or a table.')
     async def run_python(code: str, ctx: Context) -> str:
         return await run(ctx, "run_python", {"code": code})
 
