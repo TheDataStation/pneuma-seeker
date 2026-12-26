@@ -115,7 +115,8 @@ class Chats:
                  for i, n in session.needs.needs.items()]
         return {
             "state": {"T": previews, "S": session.S or None, "column_descriptions": session.column_descriptions,
-                      "column_sources": session.column_sources, "is_T_materialized": session.materialized(),
+                      "column_sources": session.column_sources, "view_descriptions": session.view_descriptions,
+                      "is_T_materialized": session.materialized(),
                       "is_S_executed": session.executed(), "information_needs": needs},
             "prov_steps": steps,
             "retrieved_tables": {},

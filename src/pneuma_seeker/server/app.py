@@ -128,16 +128,19 @@ def conductor_mcp(server: PneumaSeekerServer) -> FastMCP:
 
     @mcp.tool(description='Records readings and defines T and S; one call can give any of them. readings: what you conclude '
                           'for each information need, for example {"2": "..."}. T: each view with its columns, {view: '
-                          '[columns]}, together with column_descriptions, {view: {column: what it holds}}, and '
-                          'column_sources, {view: {column: ["<dataset>.<table>.<column>"]}}. S: Python over the views of T, '
+                          '[columns]}, together with column_descriptions, {view: {column: what it holds}}, '
+                          'column_sources, {view: {column: ["<dataset>.<table>.<column>"]}}, and optionally '
+                          'view_descriptions, {view: which rows it holds}. S: Python over the views of T, '
                           'which it gets as `tables`, {view: DataFrame}; it must set `result`. T and S are refused until '
                           'every information need has evidence and a reading.')
     async def define_state(ctx: Context, T: dict[str, list[str]] | None = None,
                            column_descriptions: dict[str, dict[str, str]] | None = None,
                            column_sources: dict[str, dict[str, list[str]]] | None = None,
+                           view_descriptions: dict[str, str] | None = None,
                            S: str | None = None, readings: dict[str, str] | None = None) -> str:
         return await run(ctx, "define_state", {"T": T, "column_descriptions": column_descriptions,
-                                               "column_sources": column_sources, "S": S, "readings": readings})
+                                               "column_sources": column_sources, "view_descriptions": view_descriptions,
+                                               "S": S, "readings": readings})
 
     @mcp.tool(description='Has the Materializer build the views of T (only if T changed since the last time), then runs S '
                           'over them and shows the result.')

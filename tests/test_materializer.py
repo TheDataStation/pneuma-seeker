@@ -45,6 +45,10 @@ class MaterializerToolTests(ConductorToolsTestCase):
         self.assertIn('shop."orders"', text)
         self.assertIn("  - status (VARCHAR)", text)  # the source table's schema
 
+    def test_the_task_says_which_rows_a_view_holds(self):
+        text = task_text(self.tools.discovery, {**TASK, "view_descriptions": {"orders_ok": "Orders with status ok."}})
+        self.assertIn('"orders_ok": Orders with status ok.', text)
+
     def test_runs_report_what_is_still_to_do(self):
         self.session.materializer_task = TASK
         ok, text = self.mcall("run_python", code="x = 1")

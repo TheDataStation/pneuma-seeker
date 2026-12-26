@@ -38,7 +38,8 @@ def task_text(discovery: Discovery, task: dict) -> str:
     """Returns the Materializer's task: T's specification and the source tables' schemas."""
     lines = ["Materialize these views (T):"]
     for table, columns in task["T"].items():
-        lines.append(f'"{table}":')
+        rows = (task.get("view_descriptions") or {}).get(table, "")
+        lines.append(f'"{table}":' + (f" {rows}" if rows else ""))
         for c in columns:
             described = (task["column_descriptions"].get(table) or {}).get(c, "")
             sources = (task["column_sources"].get(table) or {}).get(c, [])

@@ -245,6 +245,17 @@ class StateTests(ConductorToolsTestCase):
         ok, text = self.call("define_state", S='SELECT sum(amount) FROM orders_ok')
         self.assertIn("run SQL through sql", text)
 
+    def test_view_descriptions_say_which_rows_a_view_of_T_holds(self):
+        self.settle_all()
+        sources = {"t": {"a": ["shop.orders.id"]}}
+        ok, text = self.call("define_state", T={"t": ["a"]}, column_descriptions={"t": {"a": "x"}},
+                             column_sources=sources, view_descriptions={"other": "rows"})
+        self.assertIn("view_descriptions must map views of T", text)
+        ok, text = self.call("define_state", T={"t": ["a"]}, column_descriptions={"t": {"a": "x"}},
+                             column_sources=sources, view_descriptions={"t": "Orders with status ok."})
+        self.assertTrue(ok, text)
+        self.assertEqual(self.session.view_descriptions, {"t": "Orders with status ok."})
+
 
     def test_the_workflow_runs_in_order_and_the_answer_comes_after_s(self):
         self.settle_all()

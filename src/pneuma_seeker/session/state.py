@@ -20,6 +20,7 @@ class Session:
     T: dict[str, list[str]] = field(default_factory=dict)
     column_descriptions: dict[str, dict[str, str]] = field(default_factory=dict)
     column_sources: dict[str, dict[str, list[str]]] = field(default_factory=dict)
+    view_descriptions: dict[str, str] = field(default_factory=dict)  # Says which rows each view of T holds
     S: str = ""
     state_version: int = 0
     t_version: int = 0
@@ -61,7 +62,7 @@ class Session:
             "information_needs": {str(i): {"text": n.text, "evidence": n.evidence, "reading": n.reading}
                                   for i, n in self.needs.needs.items()},
             "T": self.T, "column_descriptions": self.column_descriptions, "column_sources": self.column_sources,
-            "S": self.S, "materialized": self.materialized(), "executed": self.executed(),
+            "view_descriptions": self.view_descriptions, "S": self.S, "materialized": self.materialized(), "executed": self.executed(),
             "result_preview": self.result_preview, "answer": self.answer, "agent_runs": self.agent_runs,
             "model_usage": self.model_usage,
             "events": self.events,
@@ -77,7 +78,7 @@ class Session:
         session.needs = InformationNeeds()
         for number, need in data.get("information_needs", {}).items():
             session.needs.needs[int(number)] = InformationNeed(need["text"], need["evidence"], need["reading"])
-        for key in ("T", "column_descriptions", "column_sources", "S", "result_preview", "answer", "agent_runs",
+        for key in ("T", "column_descriptions", "column_sources", "view_descriptions", "S", "result_preview", "answer", "agent_runs",
                     "model_usage", "events", "user_id", "title", "messages", "updated_at"):
             if key in data:
                 setattr(session, key, data[key])

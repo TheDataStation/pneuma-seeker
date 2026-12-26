@@ -209,12 +209,13 @@ class ConductorTools:
     def define_state(self, session: Session, T: dict[str, list[str]] | None = None,
                      column_descriptions: dict[str, dict[str, str]] | None = None,
                      column_sources: dict[str, dict[str, list[str]]] | None = None,
+                     view_descriptions: dict[str, str] | None = None,
                      S: str | None = None, readings: dict[str, str] | None = None) -> Outcome:
-        """Records readings, and defines T (with its columns' descriptions and sources) and S, or some of them."""
+        """Records readings, and defines T (with its views' rows and its columns' descriptions and sources) and S, or some of them."""
         if T is None and S is None and not readings:
             return False, "Give readings, T (with column_descriptions and column_sources), S, or several of them."
         if T is not None:
-            if error := self._check_T(session, T, column_descriptions, column_sources):
+            if error := self._check_T(session, T, column_descriptions, column_sources, view_descriptions):
                 return False, error
         if S is not None:
             try:
@@ -235,6 +236,7 @@ class ConductorTools:
                            + session.needs.render())
         if T is not None:
             session.T, session.column_descriptions, session.column_sources = T, column_descriptions or {}, column_sources or {}
+            session.view_descriptions = view_descriptions or {}
             session.t_version += 1
         if S is not None:
             session.S = S
@@ -243,7 +245,7 @@ class ConductorTools:
         nxt = "call materialize (it builds the views of T if T changed, then runs S)" if session.S else "define S"
         return True, f"State defined (T: {', '.join(session.T) or 'none'}; S: {'set' if session.S else 'none'}). Next: {nxt}."
 
-    def _check_T(self, session: Session, T: Any, descriptions: Any, sources: Any) -> str | None:
+    def _check_T(self, session: Session, T: Any, descriptions: Any, sources: Any, rows: Any = None) -> str | None:
         if not isinstance(T, dict) or not T or not all(isinstance(c, list) and c for c in T.values()):
             return "T must map each view name to its list of columns."
         bad = [t for t in T if not _NAME.match(t) or t in session.datasets]
@@ -254,6 +256,9 @@ class ConductorTools:
             return "With T, also give column_descriptions: {view: {column: what it holds}}."
         if not isinstance(sources, dict):
             return "With T, also give column_sources: {view: {column: [\"<dataset>.<table>.<column>\", …]}}."
+        if rows is not None and (not isinstance(rows, dict) or any(t not in T or not isinstance(d, str)
+                                                                    for t, d in rows.items())):
+            return "view_descriptions must map views of T to the rows each holds: {view: \"which rows it holds\"}."
         missing = [f"{t}.{c}" for t, cols in T.items() for c in cols
                    if not isinstance((sources.get(t) or {}).get(c), list)]
         if missing:
@@ -276,7 +281,7 @@ class ConductorTools:
                 return False, "The Materializer is already working for this chat."
             t_version = session.t_version
             task = {"T": session.T, "column_descriptions": session.column_descriptions,
-                    "column_sources": session.column_sources}
+                    "column_sources": session.column_sources, "view_descriptions": session.view_descriptions}
         workspace = self._workspace(session)
         shown = ""
         if not filled:
