@@ -1,7 +1,6 @@
 from dataclasses import dataclass, field
 
 _EVIDENCE_CHARS = 240  # Keeps this many characters of a probe's result as evidence
-ASKED_ENOUGH = 2  # Allows this many probes per information need
 
 
 @dataclass
@@ -98,8 +97,6 @@ class InformationNeeds:
                 lines.append(f"   reading: {n.reading}")
             elif not n.evidence:
                 lines.append(f"   no reading yet: probe it (probe with information_need {i})")
-            elif len(n.evidence) >= ASKED_ENOUGH:
-                lines.append(f"   probed {len(n.evidence)} times, the most allowed: state its reading (define_state with readings)")
             else:
                 lines.append(f"   no reading yet: state its reading (define_state with readings)")
         return "\n".join(lines)

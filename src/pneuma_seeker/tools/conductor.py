@@ -9,7 +9,7 @@ from pneuma_seeker.data.workspace import Workspace, Workspaces
 from pneuma_seeker.discovery.index import Discovery
 from pneuma_seeker.llm import Usage
 from pneuma_seeker.pitfalls.data_pitfalls import NOTE, DataPitfalls, mentions, notes, variant_misses
-from pneuma_seeker.session.information_needs import ASKED_ENOUGH, InformationNeeds
+from pneuma_seeker.session.information_needs import InformationNeeds
 from pneuma_seeker.session.state import Session, Sessions
 from pneuma_seeker.tools import pages
 from pneuma_seeker.tools.materializer import check_tables
@@ -175,14 +175,6 @@ class ConductorTools:
         unknown = [n for n in numbers if not (isinstance(n, int) and n in session.needs.needs)]
         if unknown or not numbers:
             return False, f"information_need must be the number of a current information need: {', '.join(map(str, session.needs.needs))}."
-        for n in numbers:
-            need = session.needs.needs[n]
-            if not need.reading and len(need.evidence) >= ASKED_ENOUGH:
-                return False, (f"Information need {n} has already been probed {len(need.evidence)} times, which is "
-                               "the most allowed. Now state its reading: what you conclude from the evidence "
-                               f"(define_state with readings {{\"{n}\": \"...\"}}). If this probe checks "
-                               "something new, first add it as a new information need with set_information_needs, "
-                               "then probe that.")
         workspace = self._workspace(session)
         read = self._attach_mentioned(session, workspace, code)
         run = run_python(workspace, code)

@@ -38,11 +38,10 @@ class InformationNeedsTests(unittest.TestCase):
         self.assertEqual(self.needs.record([{"answer": "Could not resolve", "need": 1, "failed": True}]), [])
         self.assertEqual(self.needs.needs[1].evidence, [])
 
-    def test_render_asks_for_a_reading_after_repeated_probes(self):
+    def test_render_asks_for_a_reading_after_probes(self):
         self.needs.record([{"answer": "unclear", "need": 1}])
-        self.assertNotIn("PROBED", self.needs.render())
         self.needs.record([{"answer": "still unclear", "need": 1}])
-        self.assertIn("probed 2 times, the most allowed: state its reading", self.needs.render())
+        self.assertIn("no reading yet: state its reading", self.needs.render())
 
     def test_revision_rewords_adds_and_drops_with_stable_numbers(self):
         self.needs.record([{"answer": "a", "need": 1}])

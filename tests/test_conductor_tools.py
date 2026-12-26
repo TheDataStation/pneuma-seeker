@@ -199,16 +199,10 @@ class ProbeTests(ConductorToolsTestCase):
         self.assertEqual(len(self.session.needs.needs[1].evidence), evidence)  # reading is not probing
         self.assertFalse(self.call("read_result", output=2)[0])
 
-    def test_an_information_need_probed_enough_takes_a_reading_instead(self):
+    def test_an_information_need_can_be_probed_any_number_of_times(self):
         self.set_needs()
-        for _ in range(2):
+        for _ in range(4):
             self.assertTrue(self.call("probe", information_need=1, code='result = sql(\'SELECT count(*) FROM shop."orders"\')')[0])
-        ok, text = self.call("probe", information_need=1, code="result = sql('SELECT 1')")
-        self.assertFalse(ok)
-        self.assertIn("already been probed 2 times", text)
-        self.assertIn("first add it as a new information need", text)
-        self.assertTrue(self.call("define_state", readings={"1": "status ok marks a valid order"})[0])
-        self.assertTrue(self.call("probe", information_need=1, code="result = sql('SELECT 1')")[0])  # settled: allowed
 
     def test_every_need_is_probed_before_its_reading(self):
         self.set_needs()
